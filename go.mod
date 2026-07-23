@@ -8,6 +8,7 @@ require (
 	github.com/beeper/desktop-api-go/v5 v5.0.1
 	github.com/coder/websocket v1.8.14
 	github.com/forPelevin/gomoji v1.4.1
+	golang.org/x/net v0.57.0
 )
 
 require (
@@ -29,5 +30,5 @@ require (
 	github.com/tidwall/sjson v1.2.5 // indirect
 	github.com/xo/terminfo v0.0.0-20220910002029-abceb7e1c41e // indirect
 	golang.org/x/sync v0.20.0 // indirect
-	golang.org/x/sys v0.43.0 // indirect
+	golang.org/x/sys v0.47.0 // indirect
 )

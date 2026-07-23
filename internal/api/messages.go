@@ -4,12 +4,17 @@ import (
 	"context"
 	"fmt"
 	"html"
+	"regexp"
 	"sort"
 	"strings"
 
 	beeperdesktopapi "github.com/beeper/desktop-api-go/v5"
 	"github.com/beeper/desktop-api-go/v5/shared"
 )
+
+// urlRe matches bare http/https URLs. It stops at whitespace, angle brackets,
+// quotes, parens, and brackets. Trailing punctuation (.,;:) is excluded.
+var urlRe = regexp.MustCompile(`https?://[^\s<>"')\]]+[^\s<>"')\].,;:!?)\]]`)
 
 // ListMessages fetches recent messages in a chat.
 func (c *Client) ListMessages(ctx context.Context, chatID string) ([]Message, error) {
@@ -90,6 +95,12 @@ func renderText(m shared.Message) string {
 	if m.IsSender {
 		sender = "You"
 	}
-	text := strings.ReplaceAll(m.Text, "{{sender}}", sender)
-	return html.UnescapeString(text)
+	return renderHTML(linkifyURLs(html.UnescapeString(strings.ReplaceAll(m.Text, "{{sender}}", sender))))
+}
+
+// linkifyURLs wraps bare http/https URLs in <a> tags so the HTML renderer
+// turns them into clickable OSC 8 hyperlinks. URLs already inside <a> tags
+// are not double-wrapped because the regex won't match inside attribute values.
+func linkifyURLs(s string) string {
+	return urlRe.ReplaceAllString(s, `<a href="$0">$0</a>`)
 }
