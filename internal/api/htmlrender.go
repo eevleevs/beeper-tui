@@ -115,3 +115,8 @@ func attrVal(n *html.Node, key string) (string, bool) {
 	}
 	return "", false
 }
+
+// RenderTextForTest exposes the HTML rendering pipeline for tests in other packages.
+func RenderTextForTest(s string) string {
+	return renderHTML(s)
+}

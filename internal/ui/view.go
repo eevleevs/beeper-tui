@@ -205,14 +205,29 @@ func (m Model) renderConversation() string {
 		if i == m.msgSelected {
 			prefix = "> "
 		}
-		line := fmt.Sprintf("%s%s %s  %-12s  %s", prefix, marker, ts, truncate(who, 12), msg.Text)
+		text := strings.ReplaceAll(msg.Text, "\n", " ")
+		header := fmt.Sprintf("%s%s %s  %-12s  ", prefix, marker, ts, truncate(who, 12))
+		var suffix string
 		if r := formatReactions(msg.Reactions, self); r != "" {
-			line += "  " + r
+			suffix += "  " + r
 		}
 		if m.failedSends[msg.ID] {
-			line += "  ! send failed"
+			suffix += "  ! send failed"
 		}
-		b.WriteString(line + "\n")
+		firstAvail := m.width - lipgloss.Width(header)
+		contAvail := m.width - 6
+		if firstAvail < 10 {
+			firstAvail = 10
+		}
+		if contAvail < 10 {
+			contAvail = 10
+		}
+		lines := wrapTwoWidth(text, firstAvail, contAvail)
+		lines[0] = header + lines[0]
+		for j := 1; j < len(lines); j++ {
+			lines[j] = "      " + lines[j]
+		}
+		b.WriteString(strings.Join(lines, "\n") + suffix + "\n")
 	}
 	if m.mode == ModeInsert {
 		b.WriteString("> " + m.input + "█\n")
@@ -331,6 +346,51 @@ func wrap(s string, w int) string {
 		return s
 	}
 	return lipgloss.NewStyle().Width(w).Render(s)
+}
+
+// wrapTwoWidth word-wraps s using firstW for the first line and contW for
+// continuation lines. Returns the lines without trailing padding so that
+// suffixes (reactions, error markers) can follow on the last line.
+func wrapTwoWidth(s string, firstW, contW int) []string {
+	if firstW < 1 {
+		firstW = 1
+	}
+	if contW < 1 {
+		contW = 1
+	}
+	words := strings.Fields(s)
+	if len(words) == 0 {
+		return []string{""}
+	}
+	var lines []string
+	var line []string
+	used := 0
+	for _, w := range words {
+		ww := lipgloss.Width(w)
+		limit := contW
+		if len(lines) == 0 {
+			limit = firstW
+		}
+		add := ww
+		if used > 0 {
+			add++ // space separator
+		}
+		if used > 0 && used+add > limit {
+			lines = append(lines, strings.Join(line, " "))
+			line = []string{w}
+			used = ww
+		} else {
+			if used > 0 {
+				used++
+			}
+			line = append(line, w)
+			used += ww
+		}
+	}
+	if len(line) > 0 {
+		lines = append(lines, strings.Join(line, " "))
+	}
+	return lines
 }
 
 func truncate(s string, n int) string {
