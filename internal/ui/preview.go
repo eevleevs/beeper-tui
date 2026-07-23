@@ -127,7 +127,7 @@ func (m Model) previewLines(w, maxRows int) []string {
 	for _, msg := range msgs[start:] {
 		text := strings.ReplaceAll(msg.Text, "\n", " ")
 		ts := formatMessageTime(msg.Timestamp, time.Now())
-		lines = append(lines, clip.Render(fmt.Sprintf("%s %s: %s", ts, styledUsername(msg), text)))
+		lines = append(lines, clip.Render(fmt.Sprintf("%s %s: %s", ts, styledUsername(msg, 12), text)))
 	}
 	return lines
 }

@@ -22,7 +22,7 @@ var userColorStrings = []string{
 	"212", "205", "218", "175", "204",
 }
 
-func styledUsername(msg api.Message) string {
+func styledUsername(msg api.Message, width int) string {
 	name := msg.SenderName
 	var style lipgloss.Style
 	if msg.IsFromMe {
@@ -34,8 +34,8 @@ func styledUsername(msg api.Message) string {
 		c := userColorStrings[h.Sum32()%uint32(len(userColorStrings))]
 		style = lipgloss.NewStyle().Foreground(lipgloss.Color(c))
 	}
-	s := truncate(name, 12)
-	pad := 12 - lipgloss.Width(s)
+	s := truncate(name, width)
+	pad := width - lipgloss.Width(s)
 	if pad > 0 {
 		s += strings.Repeat(" ", pad)
 	}
@@ -170,7 +170,7 @@ func (m Model) renderSearch() string {
 		line := fmt.Sprintf("%s[%s]  %s  %s",
 			prefix,
 			truncate(m.chatTitle(msg.ChatID), 18),
-			styledUsername(msg),
+			styledUsername(msg, 12),
 			msg.Text,
 		)
 		b.WriteString(line + "\n")
@@ -217,6 +217,22 @@ func (m Model) renderConversation() string {
 		end = len(m.messages)
 	}
 	self := m.selfUserID()
+	nameLen := 0
+	for i := m.msgOffset; i < end; i++ {
+		who := m.messages[i].SenderName
+		if m.messages[i].IsFromMe {
+			who = "You"
+		}
+		if n := len(who); n > nameLen {
+			nameLen = n
+		}
+	}
+	if nameLen > 12 {
+		nameLen = 12
+	}
+	if nameLen < 1 {
+		nameLen = 1
+	}
 	for i := m.msgOffset; i < end; i++ {
 		msg := m.messages[i]
 		ts := formatMessageTime(msg.Timestamp, time.Now())
@@ -229,7 +245,7 @@ func (m Model) renderConversation() string {
 			prefix = "> "
 		}
 		text := strings.ReplaceAll(msg.Text, "\n", " ")
-		header := fmt.Sprintf("%s%s %s  %s  ", prefix, marker, ts, styledUsername(msg))
+		header := fmt.Sprintf("%s%s %s  %s  ", prefix, marker, ts, styledUsername(msg, nameLen))
 		var suffix string
 		if r := formatReactions(msg.Reactions, self); r != "" {
 			suffix += "  " + r
