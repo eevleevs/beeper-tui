@@ -197,7 +197,7 @@ func TestRenderHTML_WhitespaceOnly(t *testing.T) {
 
 func TestLinkifyURLs_BareHTTPS(t *testing.T) {
 	in := "check https://example.com out"
-	got := renderHTML(linkifyURLs(in))
+	got := renderHTML(in)
 	if !strings.Contains(got, "\033]8;;https://example.com\033\\") {
 		t.Errorf("expected OSC 8 hyperlink for bare URL: %q", got)
 	}
@@ -208,7 +208,7 @@ func TestLinkifyURLs_BareHTTPS(t *testing.T) {
 
 func TestLinkifyURLs_BareHTTP(t *testing.T) {
 	in := "go to http://example.com now"
-	got := renderHTML(linkifyURLs(in))
+	got := renderHTML(in)
 	if !strings.Contains(got, "\033]8;;http://example.com\033\\") {
 		t.Errorf("expected OSC 8 hyperlink for http URL: %q", got)
 	}
@@ -216,7 +216,7 @@ func TestLinkifyURLs_BareHTTP(t *testing.T) {
 
 func TestLinkifyURLs_TrailingPeriod(t *testing.T) {
 	in := "see https://example.com."
-	got := renderHTML(linkifyURLs(in))
+	got := renderHTML(in)
 	if !strings.Contains(got, "\033]8;;https://example.com\033\\") {
 		t.Errorf("expected OSC 8 hyperlink: %q", got)
 	}
@@ -227,7 +227,7 @@ func TestLinkifyURLs_TrailingPeriod(t *testing.T) {
 
 func TestLinkifyURLs_TrailingComma(t *testing.T) {
 	in := "see https://example.com, ok"
-	got := renderHTML(linkifyURLs(in))
+	got := renderHTML(in)
 	if !strings.Contains(got, "\033]8;;https://example.com\033\\") {
 		t.Errorf("expected OSC 8 hyperlink: %q", got)
 	}
@@ -235,7 +235,7 @@ func TestLinkifyURLs_TrailingComma(t *testing.T) {
 
 func TestLinkifyURLs_MultipleURLs(t *testing.T) {
 	in := "see https://a.com and http://b.com"
-	got := renderHTML(linkifyURLs(in))
+	got := renderHTML(in)
 	if !strings.Contains(got, "\033]8;;https://a.com\033\\") {
 		t.Errorf("first URL not linked: %q", got)
 	}
@@ -246,21 +246,48 @@ func TestLinkifyURLs_MultipleURLs(t *testing.T) {
 
 func TestLinkifyURLs_NoURLs(t *testing.T) {
 	in := "just plain text here"
-	if got := linkifyURLs(in); got != in {
-		t.Errorf("linkifyURLs(%q) = %q, want unchanged", in, got)
+	if got := renderHTML(in); got != in {
+		t.Errorf("renderHTML(%q) = %q, want unchanged", in, got)
 	}
 }
 
 func TestLinkifyURLs_AlreadyInAnchor(t *testing.T) {
 	in := "<a href=\"https://example.com\">click</a>"
-	got := renderHTML(linkifyURLs(in))
-	// linkifyURLs wraps the URL text inside href too, but renderHTML
-	// consumes the href and produces a single clickable link. The key
-	// check is that the output is still valid and contains the link text.
+	got := renderHTML(in)
 	if !strings.Contains(got, "click") {
 		t.Errorf("link text should be preserved: %q", got)
 	}
-	if !strings.Contains(got, "\033]8;;") {
+	if !strings.Contains(got, "\033]8;;https://example.com\033\\") {
 		t.Errorf("should contain an OSC 8 link: %q", got)
+	}
+}
+
+func TestLinkifyURLs_DoesNotCorruptHref(t *testing.T) {
+	in := "<a href=\"https://matrix.to/#/@user:beeper.com\" rel=\"noopener noreferrer\" target=\"_blank\">Giulio Malventi sei sempre qui o sei già nel freddo nord??</a>"
+	got := renderHTML(in)
+	if !strings.Contains(got, "Giulio Malventi") {
+		t.Errorf("link text missing: %q", got)
+	}
+	if !strings.Contains(got, "\033]8;;https://matrix.to/#/@user:beeper.com\033\\") {
+		t.Errorf("expected OSC 8 hyperlink for href: %q", got)
+	}
+	if strings.Count(got, "matrix.to") > 1 {
+		t.Errorf("URL should not be duplicated: %q", got)
+	}
+}
+
+func TestLinkifyURLs_BareURLNotDoubleLinked(t *testing.T) {
+	in := "check https://example.com out"
+	got := renderHTML(in)
+	if !strings.Contains(got, "check") {
+		t.Errorf("surrounding text missing: %q", got)
+	}
+	if !strings.Contains(got, "\033]8;;https://example.com\033\\") {
+		t.Errorf("expected OSC 8 hyperlink for bare URL: %q", got)
+	}
+	// The URL appears in both the href (OSC 8) and as visible link text — that's
+	// correct. Verify we don't produce nested/duplicate <a> markup.
+	if strings.Contains(got, "<a") {
+		t.Errorf("raw HTML tags should not appear in rendered output: %q", got)
 	}
 }
