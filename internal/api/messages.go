@@ -90,6 +90,5 @@ func renderText(m shared.Message) string {
 	if m.IsSender {
 		sender = "You"
 	}
-	text := strings.ReplaceAll(m.Text, "{{sender}}", sender)
-	return html.UnescapeString(text)
+	return renderHTML(html.UnescapeString(strings.ReplaceAll(m.Text, "{{sender}}", sender)))
 }

@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"charm.land/lipgloss/v2"
 	"github.com/taziksh/beeper-tui/internal/api"
 )
 
@@ -169,6 +170,85 @@ func TestRender_ConversationLoadError_WordWrapped(t *testing.T) {
 	}
 	if !strings.Contains(out, "connection") || !strings.Contains(out, "peer") {
 		t.Errorf("word-wrapped error lost content: %q", out)
+	}
+}
+
+func TestWrapWidth_ExactUserScenario(t *testing.T) {
+	longText := "the quick brown fox jumps over the lazy dog near the riverbank while the sun sets slowly behind the mountains in the distance"
+	m := Model{
+		mode: ModeConversation, width: 97, height: 24,
+		currentChatID: "a",
+		chats:         []api.Chat{{ID: "a", Title: "Alice"}},
+		messages: []api.Message{
+			{ID: "m1", SenderName: "Test User", Text: longText,
+				Reactions: []api.Reaction{{Key: "\U0001F602", Emoji: true}, {Key: "\U0001F602", Emoji: true}}},
+		},
+	}
+	out := m.render()
+	for _, line := range strings.Split(out, "\n") {
+		t.Logf("visible=%03d  %q", lipgloss.Width(line), line)
+	}
+}
+
+func TestWrapWidth_HTMLRenderedContent(t *testing.T) {
+	htmlText := api.RenderTextForTest("the quick brown fox jumps over the lazy dog near the riverbank while <b>the sun sets</b> slowly behind the mountains in the distance beyond the horizon")
+	m := Model{
+		mode: ModeConversation, width: 97, height: 24,
+		currentChatID: "a",
+		chats:         []api.Chat{{ID: "a", Title: "Alice"}},
+		messages: []api.Message{
+			{ID: "m1", SenderName: "Test User", Text: htmlText,
+				Reactions: []api.Reaction{{Key: "\U0001F602", Emoji: true}}},
+		},
+	}
+	out := m.render()
+	for _, line := range strings.Split(out, "\n") {
+		w := lipgloss.Width(line)
+		t.Logf("visible=%03d  %q", w, line)
+		if w > 97 {
+			t.Errorf("line exceeds terminal width 97: visible=%d", w)
+		}
+	}
+}
+
+func TestWrapWidth_SelectedMessageWithHTML(t *testing.T) {
+	htmlText := api.RenderTextForTest("the quick brown fox jumps over the lazy dog near the riverbank while <b>the sun sets</b> slowly behind the mountains in the distance beyond the horizon")
+	m := Model{
+		mode: ModeConversation, width: 97, height: 24,
+		currentChatID: "a", msgSelected: 0,
+		chats:     []api.Chat{{ID: "a", Title: "Alice"}},
+		messages: []api.Message{
+			{ID: "m1", SenderName: "Test User", Text: htmlText},
+		},
+	}
+	out := m.render()
+	for _, line := range strings.Split(out, "\n") {
+		w := lipgloss.Width(line)
+		t.Logf("visible=%03d  %q", w, line)
+		if w > 97 {
+			t.Errorf("line exceeds terminal width 97: visible=%d", w)
+		}
+	}
+}
+
+func TestWrapWidth_NarrowTerminal(t *testing.T) {
+	longText := "the quick brown fox jumps over the lazy dog near the riverbank while the sun sets slowly behind the mountains in the distance"
+	m := Model{
+		mode: ModeConversation, width: 64, height: 24,
+		currentChatID: "a", msgSelected: 0,
+		chats:     []api.Chat{{ID: "a", Title: "Alice"}},
+		messages: []api.Message{
+			{ID: "m1", SenderName: "Test User", Text: longText,
+				Reactions: []api.Reaction{{Key: "\U0001F602", Emoji: true}}},
+		},
+	}
+	out := m.render()
+	for _, line := range strings.Split(out, "\n") {
+		w := lipgloss.Width(line)
+		t.Logf("visible=%03d  %q", w, line)
+		if w > 64 {
+			t.Errorf("line exceeds terminal width 64: visible=%d", w)
+		}
 	}
 }
 
